@@ -1,0 +1,8 @@
+00000093   // addi x1, x0, 0     sum = 0
+00100113   // addi x2, x0, 1     i = 1
+00B00193   // addi x3, x0, 11    stop when i = 11
+002080B3   // add  x1, x1, x2    sum = sum + i
+00110113   // addi x2, x2, 1     i = i + 1
+FE311CE3   // bne  x2, x3, -8    if i is not 11, go back 2 instructions
+00102023   // sw   x1, 0(x0)     store the sum in memory
+0000006F   // jal  x0, 0         stay here forever
