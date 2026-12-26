@@ -1,0 +1,20 @@
+Miss rate (%) by cache size, direct-mapped
+  row   [25.0, 25.0, 25.0, 25.0, 25.0]
+  col   [100.0, 100.0, 100.0, 100.0, 25.0]
+  copy  [66.7, 16.7, 16.7, 16.7, 16.7]
+  sort  [2.0, 2.0, 2.0, 2.0, 2.0]
+
+Array copy, 256 B cache, miss rate (%) by ways
+   {1: 66.7, 2: 16.7, 4: 16.7, 8: 16.7}
+
+Miss rate (%) for a 64 B, 2-way cache
+  LRU   {'row': 25.0, 'col': 100.0, 'copy': 20.8, 'sort': 2.0, 'busy*': 50.0}
+  FIFO  {'row': 25.0, 'col': 100.0, 'copy': 25.0, 'sort': 2.0, 'busy*': 62.5}
+
+AMAT in cycles, 1 KB direct-mapped (hit=1, miss penalty=50)
+  row   13.5
+  col   51.0
+  copy  9.3
+  sort  2.0
+
+Graphs saved in results/

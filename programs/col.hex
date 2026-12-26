@@ -1,0 +1,13 @@
+00000113  // addi x2,x0,0      column offset
+08000213  // addi x4,x0,128    one row = 128 bytes
+00000313  // addi x6,x0,0      sum = 0
+00010093  // addi x1,x2,0      top of this column
+02000193  // addi x3,x0,32     32 rows
+0000A283  // lw x5,0(x1)
+00530333  // add x6,x6,x5
+08008093  // addi x1,x1,128    same column, next row
+FFF18193  // addi x3,x3,-1
+FE0198E3  // bne x3,x0,inner
+00410113  // addi x2,x2,4      next column
+FE4110E3  // bne x2,x4,outer
+0000006F  // jal x0,end
