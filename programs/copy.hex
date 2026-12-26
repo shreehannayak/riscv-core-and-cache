@@ -1,0 +1,20 @@
+10000093  // addi x1,x0,256   source array at 0x100
+20000113  // addi x2,x0,512   destination at 0x200
+01000193  // addi x3,x0,16    16 words
+00700213  // addi x4,x0,7     first value
+0040A023  // sw x4,0(x1)
+00320213  // addi x4,x4,3     next value
+00408093  // addi x1,x1,4
+FFF18193  // addi x3,x3,-1
+FE0198E3  // bne x3,x0,fill
+10000093  // addi x1,x0,256
+01000193  // addi x3,x0,16
+00000313  // addi x6,x0,0     sum = 0
+0000A283  // lw x5,0(x1)      load a word
+00512023  // sw x5,0(x2)      use it straight away
+00530333  // add x6,x6,x5     sum += word
+00408093  // addi x1,x1,4
+00410113  // addi x2,x2,4
+FFF18193  // addi x3,x3,-1
+FE0194E3  // bne x3,x0,copy
+0000006F  // jal x0,end

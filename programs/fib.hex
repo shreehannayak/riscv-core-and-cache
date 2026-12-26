@@ -1,0 +1,10 @@
+00000093  // addi x1,x0,0     a = 0
+00100113  // addi x2,x0,1     b = 1
+01400193  // addi x3,x0,20    repeat 20 times
+00208233  // add x4,x1,x2     next = a + b
+00010093  // addi x1,x2,0     a = b
+00020113  // addi x2,x4,0     b = next
+FFF18193  // addi x3,x3,-1    count down
+FE0198E3  // bne x3,x0,loop
+00102023  // sw x1,0(x0)      store fib(20)
+0000006F  // jal x0,end

@@ -1,0 +1,12 @@
+programs/fib.hex  PASS
+  off: cycles=207 instr=104 stalls=61 flushes=19 CPI=1.99
+  on:  cycles=146 instr=104 stalls=0 flushes=19 CPI=1.40  saved=29.5%
+programs/copy.hex  PASS
+  off: cycles=361 instr=199 stalls=98 flushes=30 CPI=1.81
+  on:  cycles=279 instr=199 stalls=16 flushes=30 CPI=1.40  saved=22.7%
+programs/sort.hex  PASS
+  off: cycles=479 instr=248 stalls=149 flushes=39 CPI=1.93
+  on:  cycles=358 instr=248 stalls=28 flushes=39 CPI=1.44  saved=25.3%
+fib(20) = 6765, correct
+sort: smallest = -40, largest = 83, correct
+tb/bench_tb.v:54: $finish called at 20070 (1s)
