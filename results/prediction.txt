@@ -1,0 +1,5 @@
+PASS programs/fib.hex  basic=207  fwd=146  fwd+pred=112  flushes 19->2  CPI 1.99->1.40->1.08
+PASS programs/col.hex  basic=11493  fwd=8325  fwd+pred=6349  flushes 1023->35  CPI 2.19->1.59->1.21
+PASS programs/copy.hex  basic=361  fwd=279  fwd+pred=227  flushes 30->4  CPI 1.81->1.40->1.14
+PASS programs/sort.hex  basic=479  fwd=358  fwd+pred=322  flushes 39->21  CPI 1.93->1.44->1.30
+PASS programs/row.hex  basic=11269  fwd=8197  fwd+pred=6155  flushes 1023->2  CPI 2.20->1.60->1.20

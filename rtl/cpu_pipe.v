@@ -1,6 +1,7 @@
 module cpu_pipe #(
   parameter FILE = "programs/test.hex",
-  parameter FORWARDING = 1
+  parameter FORWARDING = 1,
+  parameter PREDICT    = 0
 )(
   input             clk,
   input             rst,
@@ -40,6 +41,11 @@ module cpu_pipe #(
   reg  [31:0] wb_instr, wb_data;
 
   wire        stall;
+
+  wire        if_taken;                 // the predictor's guess
+  wire [31:0] if_target;
+  reg         id_ptaken, ex_ptaken;     // the guess travels with the instruction
+  reg  [31:0] id_ptarget, ex_ptarget;
 
   // ---------- 1. Fetch ----------
   imem #(.FILE(FILE)) im(.addr(pc), .instr(if_instr));
@@ -81,8 +87,19 @@ module cpu_pipe #(
   wire [31:0] alu_b = ex_b_imm ? ex_imm : fwd_b;
   alu alu0(.a(alu_a), .b(alu_b), .op(ex_alu_op), .y(ex_y), .zero(ex_zero));
 
-  wire        redirect = ex_jump || (ex_branch && (ex_zero ^ ex_instr[12] ^ ex_instr[14]));
-  wire [31:0] target   = ex_jalr ? {ex_y[31:1], 1'b0} : ex_pc + ex_imm;
+  wire        taken    = ex_jump || (ex_branch && (ex_zero ^ ex_instr[12] ^ ex_instr[14]));
+  wire [31:0] jump_to  = ex_jalr ? {ex_y[31:1], 1'b0} : ex_pc + ex_imm;
+
+  // only flush when the guess was wrong
+  wire        redirect = ex_valid && ((taken != ex_ptaken) ||
+                                      (taken && (jump_to != ex_ptarget)));
+  wire [31:0] target   = taken ? jump_to : ex_pc + 32'd4;
+
+  bpred #(.PREDICT(PREDICT)) bp(
+    .clk(clk), .rst(rst),
+    .if_pc(pc), .if_taken(if_taken), .if_target(if_target),
+    .upd(ex_valid && (ex_branch || ex_jump)), .upd_taken(taken),
+    .upd_pc(ex_pc), .upd_target(jump_to));
 
   // ---------- 4. Memory ----------
   dmem dm(.clk(clk), .we(mem_mem_write && !rst), .funct3(mem_instr[14:12]),
@@ -93,18 +110,21 @@ module cpu_pipe #(
     // program counter
     if      (rst)      pc <= 32'd0;
     else if (redirect) pc <= target;
-    else if (!stall)   pc <= pc + 32'd4;
+    else if (!stall)   pc <= if_taken ? if_target : pc + 32'd4;
 
     // Fetch -> Decode
     if (rst || redirect) begin
       id_valid <= 0; id_instr <= NOP; id_pc <= 0;
+      id_ptaken <= 0; id_ptarget <= 0;
     end else if (!stall) begin
       id_valid <= 1; id_instr <= if_instr; id_pc <= pc;
+      id_ptaken <= if_taken; id_ptarget <= if_target;
     end
 
     // Decode -> Execute (insert a bubble when flushing or stalling)
     if (rst || redirect || stall) begin
       ex_valid <= 0; ex_instr <= NOP; ex_pc <= 0;
+      ex_ptaken <= 0; ex_ptarget <= 0;
       ex_a <= 0; ex_b <= 0; ex_imm <= 0;
       ex_reg_write <= 0; ex_mem_read <= 0; ex_mem_write <= 0;
       ex_a_pc <= 0; ex_b_imm <= 0;
@@ -112,6 +132,7 @@ module cpu_pipe #(
       ex_wb_sel <= 0; ex_alu_op <= 0;
     end else begin
       ex_valid <= id_valid; ex_instr <= id_instr; ex_pc <= id_pc;
+      ex_ptaken <= id_ptaken; ex_ptarget <= id_ptarget;
       ex_a <= id_a; ex_b <= id_b; ex_imm <= id_imm;
       ex_reg_write <= id_reg_write; ex_mem_read <= id_mem_read;
       ex_mem_write <= id_mem_write;
