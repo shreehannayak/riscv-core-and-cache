@@ -1,0 +1,16 @@
+{
+  "DESIGN_NAME": "cpu_core",
+  "VERILOG_FILES": [
+    "dir::build/alu.v",
+    "dir::build/bpred.v",
+    "dir::build/control.v",
+    "dir::build/cpu_core.v",
+    "dir::build/forward.v",
+    "dir::build/hazard.v",
+    "dir::build/immgen.v",
+    "dir::build/regfile.v"
+  ],
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 25,
+  "FP_CORE_UTIL": 40
+}

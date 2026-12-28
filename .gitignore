@@ -2,3 +2,5 @@ sim
 *.vcd
 __pycache__/
 synth/*.log
+chip/runs/
+chip/build/
