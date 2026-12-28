@@ -1,0 +1,10 @@
+version       transistors  flip-flops  gate depth   cycles
+Basic              75,770       1,665          50   100.0%
+Forwarding         77,416       1,666          57    73.5%
+2 entries          86,768       1,867          62    59.4%
+4 entries          91,834       2,002          59    58.6%
+8 entries         102,658       2,271          59    58.6%
+64 entries        250,670       6,026          58    58.6%
+
+Cycles = average over five programs, basic = 100%
+Graph saved as results/4_tradeoff.png

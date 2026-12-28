@@ -1,7 +1,8 @@
 module cpu_pipe #(
   parameter FILE = "programs/test.hex",
   parameter FORWARDING = 1,
-  parameter PREDICT    = 0
+  parameter PREDICT    = 0,
+  parameter BP_BITS    = 6
 )(
   input             clk,
   input             rst,
@@ -95,7 +96,7 @@ module cpu_pipe #(
                                       (taken && (jump_to != ex_ptarget)));
   wire [31:0] target   = taken ? jump_to : ex_pc + 32'd4;
 
-  bpred #(.PREDICT(PREDICT)) bp(
+  bpred #(.PREDICT(PREDICT), .BITS(BP_BITS)) bp(
     .clk(clk), .rst(rst),
     .if_pc(pc), .if_taken(if_taken), .if_target(if_target),
     .upd(ex_valid && (ex_branch || ex_jump)), .upd_taken(taken),

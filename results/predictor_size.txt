@@ -1,0 +1,5 @@
+PASS programs/fib.hex  entries: 2=112  4=112  8=112  64=112
+PASS programs/col.hex  entries: 2=6469  4=6349  8=6349  64=6349
+PASS programs/copy.hex  entries: 2=227  4=227  8=227  64=227
+PASS programs/sort.hex  entries: 2=340  4=322  8=322  64=322
+PASS programs/row.hex  entries: 2=6155  4=6155  8=6155  64=6155
