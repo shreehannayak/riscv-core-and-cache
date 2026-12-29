@@ -1,0 +1,10 @@
+building speed_basic
+building speed_forwarding
+already built signoff
+
+version                  ns per cycle   cycles  real time  area mm2  errors
+Basic                            17.8   100.0%     100.0%      0.23       0
+Forwarding                       23.3    73.5%      96.4%      0.25       0
+Forwarding + 4 entries           26.4    58.6%      87.0%      0.29       0
+
+Worst-case corner. Cycles and real time compared with the basic pipeline.
