@@ -4,3 +4,4 @@ __pycache__/
 synth/*.log
 chip/runs/
 chip/build/
+traces/view_*

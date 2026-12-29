@@ -82,5 +82,5 @@ python3 cache_sim/experiments.py
 
 ## Credits
 
-Built as a learning project with substantial help from an AI assistant (Claude),
+Built as a learning project with substantial help from an AI assistant,
 including much of the code. I ran, tested and debugged it myself.

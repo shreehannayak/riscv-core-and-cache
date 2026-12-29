@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RISC-V pipeline, tick by tick</title>
+<meta name="description" content="Step through a five-stage RISC-V processor and watch it forward, stall and predict branches.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&family=Martian+Mono:wght@400;600&display=swap">
+<style>
+:root{
+  --ink:#17153b; --quiet:#5d5b7a; --line:#d9d8e6; --wash:#f4f4fa; --paper:#fff;
+  --move:#2f2c79; --share:#00798f; --wait:#a85b00; --wrong:#c2007c;
+  --code:"Martian Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1rem/1.5 Archivo,system-ui,sans-serif}
+main,footer{max-width:1120px;margin:0 auto;padding:0 24px}
+h1{font-size:clamp(1.8rem,4.4vw,3rem);line-height:1.08;font-weight:700;font-stretch:120%;margin:40px 0 10px;max-width:22ch;text-wrap:balance}
+h2{font-size:1.35rem;font-weight:650;font-stretch:112%;margin:56px 0 6px}
+p{max-width:66ch;margin:0 0 14px}
+a{color:var(--move)}
+.controls{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;margin:26px 0 0}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap}
+legend{padding:0 0 4px;color:var(--quiet);font-size:.9rem}
+fieldset label{border:1px solid var(--move);margin-right:-1px;padding:7px 13px;cursor:pointer}
+fieldset input{position:absolute;opacity:0}
+fieldset label:has(:checked){background:var(--move);color:#fff}
+fieldset label:has(:focus-visible),button:focus-visible,input:focus-visible{outline:3px solid var(--share);outline-offset:2px}
+#say{min-height:5.4rem;margin:28px 0 10px;padding-left:16px;border-left:6px solid var(--move);max-width:none;font-size:1.2rem;line-height:1.4}
+#say b{display:block;font-weight:650}
+#say.share{border-color:var(--share)} #say.wait{border-color:var(--wait)} #say.wrong{border-color:var(--wrong)}
+code,.mono{font-family:var(--code);font-size:.82em}
+#chart{width:100%;display:block}
+.transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 26px}
+button{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--ink);padding:8px 14px;cursor:pointer}
+button.main{background:var(--ink);color:#fff;min-width:92px}
+button:disabled{opacity:.4;cursor:default}
+#where{flex:1 1 200px;accent-color:var(--move)}
+#tick{min-width:9.5ch;text-align:right;font-variant-numeric:tabular-nums}
+.key{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--quiet);font-size:.92rem;margin:0 0 8px;padding:0;list-style:none}
+.key i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px}
+.under{display:grid;grid-template-columns:1.25fr 1fr;gap:20px 48px}
+.under h2{margin-top:20px}
+ol{list-style:none;margin:0;padding:0;font-family:var(--code);font-size:.76rem;line-height:1.95}
+#code li{display:grid;grid-template-columns:3.6ch 1fr auto;gap:10px;padding:0 6px;border-left:4px solid transparent}
+#code li.on{border-color:var(--move);background:var(--wash)}
+#code .n{color:var(--quiet)} #code .s{font-weight:600;color:var(--move)}
+#regs{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:0 18px;margin:0;font-family:var(--code);font-size:.78rem}
+#regs div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0}
+#regs .new{color:var(--share);font-weight:600}
+dt,dd{margin:0}
+#count{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:0 0 6px;font-variant-numeric:tabular-nums}
+#count dt{color:var(--quiet)}
+.bar{display:grid;grid-template-columns:190px 1fr;gap:12px;align-items:center;margin:8px 0}
+.bar span{display:block;background:var(--move);height:24px}
+.bar div{display:flex;gap:10px;align-items:center}
+.chip{display:grid;grid-template-columns:minmax(220px,380px) 1fr;gap:20px 44px;align-items:start;margin-top:14px}
+.chip img{width:100%;border:1px solid var(--line)}
+.chip dl{display:grid;grid-template-columns:auto 1fr;gap:6px 22px;margin:0 0 18px}
+.chip dt{color:var(--quiet)}
+footer{margin-top:60px;padding-top:18px;padding-bottom:44px;color:var(--quiet);font-size:.95rem}
+@media(max-width:760px){.under,.chip{grid-template-columns:1fr}.bar{grid-template-columns:1fr;gap:2px}main,footer{padding:0 16px}#say{font-size:1.06rem;min-height:7.4rem}}
+</style>
+</head>
+<body>
+<main>
+<h1>Watch a <span style="white-space:nowrap">RISC-V</span> processor run, one tick at a time</h1>
+<p>This is a recording of my own five-stage processor, written in Verilog and simulated in Icarus Verilog. Press Play, or step through it with the arrow keys.</p>
+
+<div class="controls">
+  <fieldset id="program"><legend>Program</legend></fieldset>
+  <fieldset id="version"><legend>Processor version</legend></fieldset>
+</div>
+
+<p id="say" aria-live="off"></p>
+<ul class="key">
+  <li><i style="background:var(--move)"></i>Moving</li>
+  <li><i style="background:var(--share)"></i>Got a value early (forwarding)</li>
+  <li><i style="background:var(--wait)"></i>Waiting (stall)</li>
+  <li><i style="background:var(--wrong)"></i>Thrown away (flush)</li>
+</ul>
+<svg id="chart" role="img" aria-label="Pipeline chart: instructions down the side, clock ticks across"></svg>
+<div class="transport">
+  <button class="main" id="play">Play</button>
+  <button id="back">Back</button>
+  <button id="step">Step</button>
+  <button id="event">Next event</button>
+  <button id="speed">Speed: normal</button>
+  <input id="where" type="range" min="0" value="0" aria-label="Clock tick">
+  <span id="tick"></span>
+</div>
+
+<div class="under">
+  <section><h2>Program</h2><ol id="code"></ol></section>
+  <section>
+    <h2>So far</h2><dl id="count"></dl>
+    <h2>Registers</h2><dl id="regs"></dl>
+  </section>
+</div>
+
+<h2>What each improvement saved</h2>
+<p id="saved"></p>
+<div id="bars"></div>
+
+<h2>The same processor as a chip layout</h2>
+<div class="chip">
+  <img src="chip.png" alt="Layout of the processor core: dense magenta and blue metal wiring filling a square">
+  <div>
+    <dl>
+      <dt>Process</dt><dd>SkyWater 130 nm, with open-source tools</dd>
+      <dt>Clock</dt><dd>35 MHz at the slowest corner checked</dd>
+      <dt>Size</dt><dd>0.29 mm², without memories</dd>
+      <dt>Power</dt><dd>About 7 mW, estimated by the tool</dd>
+      <dt>Checks</dt><dd>No design-rule, layout-versus-schematic or antenna errors</dd>
+    </dl>
+    <p>It is a layout, not a manufactured chip. Some slow-edge and wire-load warnings remain, and would need fixing first.</p>
+  </div>
+</div>
+</main>
+<footer>
+  <p>By Shreehan Nayak. <a href="https://github.com/shreehannayak/riscv-core-and-cache">See the Verilog, tests and results on GitHub</a>. Built with substantial help from an AI assistant.</p>
+</footer>
+
+<script src="data.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const C = {cyc:0,pc:1,idv:2,idpc:3,exv:4,expc:5,memv:6,mempc:7,wbv:8,wbpc:9,stall:10,redir:11,guess:12,
+           selA:13,selB:14,taken:15,we:16,rd:17,val:18,load:19,store:20,addr:21,data:22};
+const VERSIONS = {basic:"Basic", fwd:"Forwarding", best:"Forwarding + prediction"};
+const STAGES = ["Fetch","Decode","Execute","Memory","Write"];
+const SPEEDS = [["normal",750],["fast",250],["slow",1600]];
+let prog = "fib", ver = "best", t = 0, timer = null, speed = 0, rows, code, track, haltPc;
+
+const signed = v => v | 0;
+const instr = pc => code[pc / 4];
+const text = pc => instr(pc) ? instr(pc).text : "(past the end)";
+const word = pc => instr(pc) ? parseInt(instr(pc).hex, 16) >>> 0 : 0x13;
+const tag = s => "<code>" + s + "</code>";
+function sources(pc){
+  const w = word(pc), op = w & 127, a = w >>> 15 & 31, b = w >>> 20 & 31;
+  return [[0x33,0x13,3,0x23,0x63,0x67].includes(op) ? a : 0, [0x33,0x23,0x63].includes(op) ? b : 0];
+}
+const dest = pc => [0x23,0x63].includes(word(pc) & 127) ? 0 : word(pc) >>> 7 & 31;
+
+// Follow every instruction through the stages.
+function follow(){
+  track = [];
+  let f = null, d = null, e = null, m = null, w = null;
+  rows.forEach((r, i) => {
+    const p = rows[i - 1];
+    if (p) {
+      w = m; m = e;
+      e = (p[C.redir] || p[C.stall]) ? null : d;
+      if (p[C.redir]) d = null; else if (!p[C.stall]) d = f;
+    }
+    if (!p || p[C.redir] || !p[C.stall]) { f = {pc:r[C.pc], at:{}}; track.push(f); }
+    [f, d, e, m, w].forEach((x, s) => {
+      if (!x) return;
+      let k = "move";
+      if (s < 2 && r[C.redir]) k = "wrong";
+      else if (s < 2 && r[C.stall]) k = "wait";
+      else if (s === 2 && shared(r).length) k = "share";
+      x.at[i] = [s, k]; x.last = i; if (x.first === undefined) x.first = i;
+    });
+  });
+}
+function shared(r){
+  if (!r[C.exv]) return [];
+  const [a, b] = sources(r[C.expc]), out = [];
+  if (a && r[C.selA]) out.push([a, r[C.selA]]);
+  if (b && r[C.selB] && !(a === b && r[C.selA])) out.push([b, r[C.selB]]);
+  return out;
+}
+
+function describe(r){
+  const ended = r[C.exv] && r[C.expc] === haltPc;
+  if (ended) return ["move", "The program is finished.", "The last instructions are leaving the pipeline."];
+  if (r[C.redir]) {
+    const j = tag(text(r[C.expc])), jumps = r[C.taken];
+    return ["wrong", ver === "best" ? "Wrong guess." : "The branch jumps.",
+      `${j} ${jumps ? "jumps" : "does not jump"}, but the processor had fetched the other path. The two instructions behind it are thrown away.`];
+  }
+  if (r[C.stall]) {
+    const need = sources(r[C.idpc]).filter(Boolean);
+    const from = r[C.exv] && need.includes(dest(r[C.expc])) ? r[C.expc] : r[C.mempc];
+    const why = ver === "basic" ? "has not saved it yet" : "is still loading it from memory";
+    return ["wait", "Decode has to wait.", `${tag(text(r[C.idpc]))} needs x${dest(from)}, and ${tag(text(from))} ${why}.`];
+  }
+  const s = shared(r);
+  if (s.length) return ["share", "A value is passed ahead.",
+    `${tag(text(r[C.expc]))} gets ${s.map(([x, k]) => `x${x} from the ${k === 1 ? "Memory" : "Write"} stage`).join(" and ")}, without waiting for it to be saved.`];
+  if (r[C.guess]) return ["move", "Fetch makes a guess.",
+    `It remembers ${tag(text(r[C.pc]))} jumping before, so it goes straight to the target.`];
+  const n = 1 + r[C.idv] + r[C.exv] + r[C.memv] + r[C.wbv];
+  return ["move", n === 1 ? "One instruction is in the pipeline." : `${n} instructions are in the pipeline.`,
+    n === 5 ? "Every stage is busy, so one instruction finishes on this tick." : "Each moves one stage to the right on every tick."];
+}
+
+function drawChart(){
+  const narrow = innerWidth < 760, W = narrow ? 520 : 1072, left = narrow ? 150 : 250;
+  const cols = narrow ? 7 : 13, cw = (W - left) / cols, rh = 34, top = 30, count = 9;
+  const start = Math.max(0, Math.min(t - cols + 3, rows.length - cols));
+  const seen = track.filter(x => x.first <= t && x.last >= start);
+  const list = seen.slice(-count);
+  const H = top + count * rh + 6;
+  let s = `<rect x="${left + (t - start) * cw}" y="0" width="${cw}" height="${H}" fill="var(--wash)"/>`;
+  for (let i = 0; i < cols && start + i < rows.length; i++)
+    s += `<text x="${left + (i + .5) * cw}" y="19" text-anchor="middle" font-size="13" fill="var(${start + i === t ? "--ink" : "--quiet"})" font-weight="${start + i === t ? 700 : 400}">${start + i + 1}</text>`;
+  list.forEach((x, n) => {
+    const y = top + n * rh, gone = Object.entries(x.at).some(([i, v]) => i <= t && v[1] === "wrong");
+    s += `<text x="0" y="${y + 21}" font-size="${narrow ? 11 : 13}" font-family="var(--code)" fill="var(${gone ? "--wrong" : "--ink"})" ${gone ? 'text-decoration="line-through"' : ""}>${text(x.pc)}</text>`;
+    for (const [k, [st, kind]] of Object.entries(x.at)) {
+      const i = +k; if (i < start || i > t || i >= start + cols) continue;
+      const cx = left + (i - start) * cw;
+      s += `<rect x="${cx + 1}" y="${y + 4}" width="${cw - 2}" height="${rh - 8}" fill="var(--${kind})" opacity="${i === t ? 1 : .72}"/>` +
+           `<text x="${cx + cw / 2}" y="${y + 21}" text-anchor="middle" font-size="${narrow ? 10 : 12.5}" fill="#fff">${STAGES[st]}</text>`;
+    }
+  });
+  $("chart").setAttribute("viewBox", `0 0 ${W} ${H}`);
+  $("chart").innerHTML = s;
+}
+
+function draw(){
+  const r = rows[t], [kind, head, body] = describe(r);
+  $("say").className = kind;
+  $("say").innerHTML = `<b>${head}</b>${body}`;
+  drawChart();
+  const at = {};
+  [[C.pc,1],[C.idpc,r[C.idv]],[C.expc,r[C.exv]],[C.mempc,r[C.memv]],[C.wbpc,r[C.wbv]]]
+    .forEach(([k, on], i) => { if (on) (at[r[k]] ||= []).push(STAGES[i]); });
+  $("code").innerHTML = code.map((c, i) =>
+    `<li class="${at[i * 4] ? "on" : ""}" title="${c.note}"><span class="n">${i * 4}</span><span>${c.text}</span><span class="s">${(at[i * 4] || []).join(", ")}</span></li>`).join("");
+  const regs = {}; let done = 0, wait = 0, bad = 0, fresh = 0;
+  for (let i = 0; i <= t; i++) {
+    const q = rows[i];
+    if (q[C.we] && q[C.rd]) { regs[q[C.rd]] = signed(q[C.val]); fresh = i === t ? q[C.rd] : 0; }
+    done += q[C.wbv]; wait += q[C.stall] && !q[C.redir] ? 1 : 0; bad += q[C.redir] && q[C.expc] !== haltPc ? 1 : 0;
+  }
+  if (!(r[C.we] && r[C.rd])) fresh = 0;
+  $("regs").innerHTML = Object.keys(regs).map(k => `<div class="${+k === fresh ? "new" : ""}"><dt>x${k}</dt><dd>${regs[k]}</dd></div>`).join("") || "<div><dt>Nothing saved yet</dt></div>";
+  $("count").innerHTML = [["Clock ticks", t + 1], ["Instructions finished", done], ["Ticks per instruction", done ? ((t + 1) / done).toFixed(2) : "not yet known"], ["Ticks spent waiting", wait], ["Flushes", bad]]
+    .map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("");
+  $("tick").textContent = `Tick ${t + 1} of ${rows.length}`;
+  $("where").value = t;
+  $("back").disabled = t === 0;
+  $("step").disabled = $("event").disabled = t === rows.length - 1;
+}
+
+function load(){
+  code = DATA[prog].code; rows = DATA[prog].runs[ver]; haltPc = (code.length - 1) * 4; t = 0;
+  follow(); $("where").max = rows.length - 1;
+  const len = Object.keys(VERSIONS).map(v => DATA[prog].runs[v].length);
+  $("saved").textContent = `${DATA[prog].title} takes ${len[0]} ticks on the basic pipeline and ${len[2]} with both improvements, which is ${Math.round(100 - 100 * len[2] / len[0])}% fewer.`;
+  $("bars").innerHTML = Object.values(VERSIONS).map((name, i) =>
+    `<div class="bar"><b style="font-weight:${Object.keys(VERSIONS)[i] === ver ? 650 : 400}">${name}</b><div><span style="width:${82 * len[i] / len[0]}%"></span>${len[i]}</div></div>`).join("");
+  draw();
+}
+const go = n => { t = Math.max(0, Math.min(rows.length - 1, n)); draw(); if (t === rows.length - 1) stop(); };
+function stop(){ clearInterval(timer); timer = null; $("play").textContent = t === rows.length - 1 ? "Replay" : "Play"; }
+function play(){
+  if (timer) return stop();
+  if (t === rows.length - 1) t = 0;
+  timer = setInterval(() => go(t + 1), SPEEDS[speed][1]); $("play").textContent = "Pause"; draw();
+}
+function choices(id, items, now, pick){
+  Object.entries(items).forEach(([k, name]) => {
+    const l = document.createElement("label");
+    l.innerHTML = `<input type="radio" name="${id}" ${k === now ? "checked" : ""}>${name}`;
+    l.firstChild.onchange = () => { pick(k); stop(); load(); $("play").textContent = "Play"; };
+    $(id).append(l);
+  });
+}
+choices("program", Object.fromEntries(Object.entries(DATA).map(([k, v]) => [k, v.title])), prog, k => prog = k);
+choices("version", VERSIONS, ver, k => ver = k);
+$("play").onclick = play;
+$("back").onclick = () => { stop(); go(t - 1); $("play").textContent = "Play"; };
+$("step").onclick = () => { stop(); go(t + 1); };
+$("event").onclick = () => { stop(); let n = t + 1; while (n < rows.length - 1 && !["wait","wrong"].includes(describe(rows[n])[0])) n++; go(n); };
+$("speed").onclick = () => { speed = (speed + 1) % 3; $("speed").textContent = "Speed: " + SPEEDS[speed][0]; if (timer) { stop(); play(); } };
+$("where").oninput = e => { stop(); go(+e.target.value); };
+addEventListener("keydown", e => {
+  if (e.target.matches("input")) return;
+  if (e.key === "ArrowRight") $("step").click(); if (e.key === "ArrowLeft") $("back").click();
+});
+addEventListener("resize", drawChart);
+load(); go(8);
+</script>
+</body>
+</html>
