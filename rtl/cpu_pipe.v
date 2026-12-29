@@ -88,8 +88,14 @@ module cpu_pipe #(
   wire [31:0] alu_b = ex_b_imm ? ex_imm : fwd_b;
   alu alu0(.a(alu_a), .b(alu_b), .op(ex_alu_op), .y(ex_y), .zero(ex_zero));
 
-  wire        taken    = ex_jump || (ex_branch && (ex_zero ^ ex_instr[12] ^ ex_instr[14]));
-  wire [31:0] jump_to  = ex_jalr ? {ex_y[31:1], 1'b0} : ex_pc + ex_imm;
+  // branches compare directly, without waiting for the ALU
+  wire        is_eq    = (fwd_a == fwd_b);
+  wire        is_lt    = ($signed(fwd_a) < $signed(fwd_b));
+  wire        is_ltu   = (fwd_a < fwd_b);
+  wire        compare  = !ex_instr[14] ? is_eq : (ex_instr[13] ? is_ltu : is_lt);
+  wire        taken    = ex_jump || (ex_branch && (compare ^ ex_instr[12]));
+  wire [31:0] jump_sum = (ex_jalr ? fwd_a : ex_pc) + ex_imm;
+  wire [31:0] jump_to  = {jump_sum[31:1], jump_sum[0] && !ex_jalr};
 
   // only flush when the guess was wrong
   wire        redirect = ex_valid && ((taken != ex_ptaken) ||

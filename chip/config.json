@@ -12,5 +12,10 @@
   ],
   "CLOCK_PORT": "clk",
   "CLOCK_PERIOD": 25,
-  "FP_CORE_UTIL": 40
+  "FP_CORE_UTIL": 40,
+  "SYNTH_STRATEGY": "DELAY 1",
+  "EXTRA_EXCLUDED_CELLS": [
+    "sky130_fd_sc_hd__clkdlybuf*"
+  ],
+  "SIGNOFF_SDC_FILE": "dir::signoff.sdc"
 }

@@ -1,0 +1,9 @@
+already built nodelay_only
+building nodelay_repair
+
+version        setup normal  setup worst    hold  slow edges  errors
+branch                 9.05        -4.88    0.12        3115       0
+fast                   8.68        -6.70    0.11        3893       0
+fast_nodelay          11.06        -1.38    0.11        3924       0
+nodelay_only          10.86        -4.52    0.12        3058       0
+nodelay_repair did not finish, see chip/runs/nodelay_repair.txt

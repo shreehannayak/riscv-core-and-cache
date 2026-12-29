@@ -1,0 +1,14 @@
+Gates and cells                52826
+Chip area (square microns)     286742
+Cell area (square microns)     268157
+Power (watts)                  0.0069420961663126945
+Factory rule errors: Magic     0
+Factory rule errors: KLayout   0
+Layout vs design errors        0
+Antenna problems               0
+Heavy wire warnings            56
+Slow edge warnings             3924
+Setup spare time, normal       12.856447825789127
+Hold spare time, normal        0.3162159512629842
+Setup spare time, worst case   1.6190249599237232
+Hold spare time, worst case    0.8552536698700672
