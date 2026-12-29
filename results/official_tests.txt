@@ -1,0 +1,4 @@
+SKIP  fence_i: changes its own program, but this processor has separate memories
+
+42 official tests passed on all four versions, 0 failed, 1 skipped
+Total cycles: basic=22033  forwarding=13580  prediction=14264

@@ -5,3 +5,4 @@ synth/*.log
 chip/runs/
 chip/build/
 traces/view_*
+official/build/
